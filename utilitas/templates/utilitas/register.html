@@ -1,0 +1,13 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Daftar{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Daftar</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Daftar</button>
+  </form>
+  <p>Sudah punya akun? <a href="{% url 'login' %}">Login</a></p>
+</div>
+{% endblock %}

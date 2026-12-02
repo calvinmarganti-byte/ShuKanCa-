@@ -1,0 +1,101 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Menu{% endblock %}
+{% block content %}
+{% if user.peran == 'mahasiswa' %}
+  <div class="card">
+    <small>Cuaca ITB Jatinangor: {{ cuaca.kondisi }}, {{ cuaca.suhu_c }}°C, peluang hujan {{ cuaca.peluang_hujan }}%. {{ cuaca.saran }}</small>
+  </div>
+
+  {% if draft_list %}
+  <div class="card">
+    <h3>Draft pesanan</h3>
+    {% for pesanan in draft_list %}
+      <p><strong>#{{ pesanan.pk }}</strong> · {{ pesanan.kantin.nama }}:
+        {% for item in pesanan.items.all %}{{ item.jumlah }}x {{ item.menu.nama }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        · Total Rp {{ pesanan.total }}</p>
+      <form method="post" action="{% url 'kirim_pesanan' pesanan.pk %}">
+        {% csrf_token %}
+        <button type="submit">Kirim ke penjual</button>
+      </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if pesanan_aktif %}
+  <div class="card">
+    <h3>Pesanan aktif</h3>
+    {% for pesanan in pesanan_aktif %}
+      <p><a href="{% url 'pesanan_detail' pesanan.pk %}">#{{ pesanan.pk }} · {{ pesanan.kantin.nama }}</a>
+        · {{ pesanan.get_status_display }} · Rp {{ pesanan.total }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% for pesanan in pesanan_selesai %}
+  <div class="card">
+    <p>Beri rating untuk pesanan #{{ pesanan.pk }} di {{ pesanan.kantin.nama }}:</p>
+    <form method="post" action="{% url 'beri_rating' pesanan.pk %}">
+      {% csrf_token %}
+      <select name="nilai">
+        {% for n in "12345" %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+      </select>
+      <input type="text" name="komentar" placeholder="Komentar (opsional)" maxlength="300">
+      <button type="submit">Kirim rating</button>
+    </form>
+  </div>
+  {% endfor %}
+
+  {% for kantin in kantin_list %}
+    <div class="card">
+      <h3>{{ kantin.nama }} <small>({{ kantin.lokasi }}) · estimasi antre ±{{ kantin.waktu_cadangan }} menit cadangan</small></h3>
+      <form method="post" action="{% url 'pesan' kantin.id %}">
+        {% csrf_token %}
+        <table>
+          <tr><th>Menu</th><th>Harga</th><th>Waktu</th><th>Jumlah</th></tr>
+          {% for menu in kantin.menu.all %}{% if menu.tersedia and menu.stok > 0 %}
+          <tr>
+            <td>{{ menu.nama }} <small>(sisa {{ menu.stok }})</small></td>
+            <td>Rp {{ menu.harga }}</td>
+            <td>{{ menu.waktu_masak }} menit</td>
+            <td><input type="number" name="qty_{{ menu.id }}" min="0" value="0"></td>
+          </tr>
+          {% endif %}{% empty %}
+          <tr><td colspan="4">Belum ada menu.</td></tr>
+          {% endfor %}
+        </table>
+        <p><button type="submit">Buat draft dari {{ kantin.nama }}</button></p>
+      </form>
+    </div>
+  {% empty %}
+    <p>Tidak ada kantin yang buka.</p>
+  {% endfor %}
+{% else %}
+  <p>Selamat datang. Buka <a href="{% url 'pesanan_kantin' %}">Pesanan Masuk</a> untuk mengelola pesanan kantinmu.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if user.peran == 'mahasiswa' %}
+<script>
+// Notifikasi sederhana: cek status pesanan tiap 20 detik, beri tahu saat sudah siap
+(function () {
+  var terakhir = {};
+  function cek() {
+    fetch("{% url 'status_saya' %}")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        data.pesanan.forEach(function (p) {
+          if (terakhir[p.pk] && terakhir[p.pk] !== 'siap' && p.status === 'siap') {
+            alert('Pesanan #' + p.pk + ' sudah siap diambil!');
+          }
+          terakhir[p.pk] = p.status;
+        });
+      })
+      .catch(function () {});
+  }
+  cek();
+  setInterval(cek, 20000);
+})();
+</script>
+{% endif %}
+{% endblock %}

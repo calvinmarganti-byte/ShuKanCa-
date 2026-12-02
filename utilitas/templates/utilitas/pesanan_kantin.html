@@ -1,0 +1,90 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Pesanan Masuk{% endblock %}
+{% block content %}
+<h2>Pengaturan kantin</h2>
+{% for kantin in kantin_saya %}
+  <div class="card">
+    <strong>{{ kantin.nama }}</strong>
+    <form method="post" action="{% url 'atur_cadangan' kantin.pk %}">
+      {% csrf_token %}
+      Waktu cadangan (menit): <input type="number" name="waktu_cadangan" min="0" max="60" value="{{ kantin.waktu_cadangan }}">
+      <button type="submit">Simpan</button>
+    </form>
+  </div>
+{% endfor %}
+
+<div class="card">
+  <strong>Menu</strong>
+  <table>
+    {% for menu in menu_saya %}
+      <tr>
+        <td>{{ menu.nama }}</td>
+        <td>
+          <form method="post" action="{% url 'atur_stok' menu.pk %}" style="display:inline">
+            {% csrf_token %}
+            Stok: <input type="number" name="stok" min="0" value="{{ menu.stok }}" style="width:60px">
+            <button type="submit">Simpan</button>
+          </form>
+          {% if menu.tersedia %}Tersedia{% else %}Habis{% endif %}
+        </td>
+        <td>
+          <form method="post" action="{% url 'tandai_menu' menu.pk %}">
+            {% csrf_token %}
+            <button type="submit">{% if menu.tersedia %}Tandai habis{% else %}Tandai tersedia{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<h2>Pesanan masuk</h2>
+{% for pesanan in pesanan_list %}
+  <div class="card">
+    <strong>#{{ pesanan.pk }}</strong> · {{ pesanan.user.email }} · {{ pesanan.dibuat_pada|date:"H:i" }} ·
+    <a href="{% url 'pesanan_detail' pesanan.pk %}">detail</a>
+    <ul>
+      {% for item in pesanan.items.all %}
+        <li>{{ item.jumlah }}x {{ item.menu.nama }} (Rp {{ item.subtotal }})</li>
+      {% endfor %}
+    </ul>
+    <p>Total: Rp {{ pesanan.total }} · Status: <strong>{{ pesanan.get_status_display }}</strong></p>
+
+    {% if pesanan.status == 'menunggu' %}
+      <form method="post" action="{% url 'ubah_status' pesanan.pk %}" style="display:inline">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="diterima">
+        <button type="submit">Terima</button>
+      </form>
+      <form method="post" action="{% url 'ubah_status' pesanan.pk %}" style="display:inline">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="ditolak">
+        <button type="submit">Tolak</button>
+      </form>
+    {% endif %}
+
+    <form method="post" action="{% url 'ubah_status' pesanan.pk %}">
+      {% csrf_token %}
+      <select name="status">
+        {% for value, label in status_choices %}
+          <option value="{{ value }}" {% if value == pesanan.status %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Simpan status</button>
+    </form>
+
+    {% if pesanan.refund_status == 'diminta' %}
+      <p>Permintaan refund:
+        <form method="post" action="{% url 'putuskan_refund' pesanan.pk %}" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="setuju" value="1"><button type="submit">Setujui refund</button>
+        </form>
+        <form method="post" action="{% url 'putuskan_refund' pesanan.pk %}" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="setuju" value="0"><button type="submit">Tolak refund</button>
+        </form>
+      </p>
+    {% endif %}
+  </div>
+{% empty %}
+  <p>Belum ada pesanan.</p>
+{% endfor %}
+{% endblock %}

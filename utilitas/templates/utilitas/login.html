@@ -1,0 +1,12 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Login</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Masuk</button>
+  </form>
+</div>
+{% endblock %}

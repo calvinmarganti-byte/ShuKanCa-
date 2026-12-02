@@ -1,0 +1,147 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Shuttle ITB Jatinangor{% endblock %}
+{% block content %}
+<div class="card">
+  <small>Cuaca: {{ cuaca.kondisi }}, {{ cuaca.suhu_c }}°C. {{ cuaca.saran }}</small>
+</div>
+<div class="card">
+  <h3>Peta shuttle (live)</h3>
+  <p id="info">Mencari lokasimu...</p>
+  <div id="peta" style="height: 380px; border-radius: 8px;"></div>
+</div>
+<div class="card" id="daftar"></div>
+{% endblock %}
+
+{% block scripts %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var PERIODE_SERVER_MS = 3000;  // data keadaan shuttle diambil dari server tiap 3 detik
+  var peta = L.map('peta').setView([-6.9275, 107.7695], 16); // sekitar ITB Jatinangor
+  // Tile dari Esri (tanpa API key). Server tile OSM memblokir akses ini (403),
+  // dan CARTO sekarang meminta API key.
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri',
+    maxZoom: 19
+  }).addTo(peta);
+
+  var lapisHalte = L.layerGroup().addTo(peta);
+  var shuttles = {};        // nama -> { marker, segmen, diterimaMs, eta, notif }
+  var markerHalteDekat = null;
+  var markerKamu = null;
+  var lat = null, lng = null;  // posisi pengguna, dilacak terus oleh watchPosition
+
+  // Format detik ke "mm:ss" supaya jelas, bukan dibulatkan ke menit
+  function formatHitung(detik) {
+    if (detik <= 0) return 'tiba di halte';
+    var m = Math.floor(detik / 60), s = Math.floor(detik % 60);
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // Sisa waktu sekarang: nilai dari server dikurangi waktu yang sudah lewat di browser
+  function sisaDetik(st) {
+    return st.eta - (Date.now() - st.diterimaMs) / 1000;
+  }
+
+  // Loop live: posisi marker dihitung dari keadaan segmen, tiap frame
+  function loopLive() {
+    Object.keys(shuttles).forEach(function (nama) {
+      var st = shuttles[nama];
+      var seg = st.segmen;
+      var t = seg.progres * seg.durasi_detik + (Date.now() - st.diterimaMs) / 1000;
+      var p = Math.min(1, t / seg.durasi_detik);  // berhenti di halte sampai data berikutnya
+      st.marker.setLatLng([
+        seg.dari.lat + (seg.ke.lat - seg.dari.lat) * p,
+        seg.dari.lng + (seg.ke.lng - seg.dari.lng) * p
+      ]);
+    });
+    requestAnimationFrame(loopLive);
+  }
+  requestAnimationFrame(loopLive);
+
+  // Countdown dan tampilan daftar, diperbarui tiap detik
+  setInterval(function () {
+    Object.keys(shuttles).forEach(function (nama) {
+      var st = shuttles[nama];
+      var el = document.getElementById('hitung-' + nama.replace(/\s+/g, '-'));
+      if (el) el.textContent = formatHitung(sisaDetik(st));
+      if (st.tercepat && st.hampirTiba && !st.notif && sisaDetik(st) <= 120) {
+        st.notif = true;
+        alert(nama + ' hampir tiba di ' + st.halteDekat + '!');
+      }
+    });
+  }, 1000);
+
+  function muat() {
+    var query = (lat !== null) ? '?lat=' + lat + '&lng=' + lng : '';
+    fetch("{% url 'shuttle_data' %}" + query)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (lapisHalte.getLayers().length === 0) {
+          data.halte.forEach(function (h) {
+            L.circleMarker([h.lat, h.lng], { radius: 6, color: '#1e3a5f' })
+              .bindTooltip(h.nama).addTo(lapisHalte);
+          });
+        }
+        if (data.terdekat) {
+          if (!markerHalteDekat) {
+            markerHalteDekat = L.circleMarker([data.terdekat.lat, data.terdekat.lng], { radius: 10, color: 'green' }).addTo(peta);
+          }
+          markerHalteDekat.setLatLng([data.terdekat.lat, data.terdekat.lng])
+            .bindTooltip('Halte terdekat: ' + data.terdekat.nama);
+        }
+
+        var diterima = Date.now();
+        var daftar = '';
+        data.shuttle.forEach(function (s) {
+          var st = shuttles[s.nama];
+          if (!st) {
+            st = shuttles[s.nama] = {
+              marker: L.marker([s.lat, s.lng]).addTo(peta),
+              notif: false
+            };
+          }
+          st.segmen = s.segmen;
+          st.eta = s.eta_detik;
+          st.diterimaMs = diterima;
+          st.tercepat = s.tercepat;
+          st.hampirTiba = s.hampir_tiba;
+          st.halteDekat = data.terdekat ? data.terdekat.nama : '';
+          st.marker.bindTooltip(s.nama + ' · ' + s.keramaian);
+          if (!s.tercepat) st.notif = false;
+
+          var id = 'hitung-' + s.nama.replace(/\s+/g, '-');
+          daftar += '<p><strong>' + s.nama + '</strong> · ' + s.keramaian + ' (' + s.penumpang + '/' + s.kapasitas + ')'
+                  + (s.tercepat
+                      ? '<br><em>Shuttle tercepat ke halte terdekat, tiba dalam <strong id="' + id + '">' + formatHitung(s.eta_detik) + '</strong></em>'
+                      : '<br>Tiba ke halte terdekat dalam <span id="' + id + '">' + formatHitung(s.eta_detik) + '</span>')
+                  + '</p>';
+        });
+
+        document.getElementById('daftar').innerHTML = daftar || '<p>Belum ada shuttle.</p>';
+        document.getElementById('info').textContent = 'Halte terdekat: ' + (data.terdekat ? data.terdekat.nama : '-');
+      })
+      .catch(function () {
+        document.getElementById('info').textContent = 'Gagal memuat data shuttle.';
+      });
+  }
+
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(function (pos) {
+      lat = pos.coords.latitude;
+      lng = pos.coords.longitude;
+      if (!markerKamu) {
+        peta.setView([lat, lng], 16);
+        markerKamu = L.circleMarker([lat, lng], { radius: 8, color: 'blue' }).bindTooltip('Lokasi kamu').addTo(peta);
+      } else {
+        markerKamu.setLatLng([lat, lng]);
+      }
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 2000 });
+  }
+
+  muat();
+  setInterval(muat, PERIODE_SERVER_MS);
+})();
+</script>
+{% endblock %}

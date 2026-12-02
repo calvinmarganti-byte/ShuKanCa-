@@ -1,0 +1,71 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Pesanan #{{ pesanan.pk }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Pesanan #{{ pesanan.pk }} · {{ pesanan.kantin.nama }}</h2>
+  <ul>
+    {% for item in pesanan.items.all %}
+      <li>{{ item.jumlah }}x {{ item.menu.nama }} (Rp {{ item.subtotal }})</li>
+    {% endfor %}
+  </ul>
+  <p><strong>Total: Rp {{ total }}</strong> · Status: <strong>{{ pesanan.get_status_display }}</strong></p>
+  {% if pesanan.status == 'menunggu' or pesanan.status == 'diterima' or pesanan.status == 'dimasak' %}
+    <p>Estimasi selesai: ±{{ estimasi_menit }} menit</p>
+  {% endif %}
+  <p>Refund: {{ pesanan.get_refund_status_display }}</p>
+  {% if pesanan.status != 'draft' %}<p><a href="{% url 'receipt' pesanan.pk %}">Lihat receipt</a></p>{% endif %}
+</div>
+
+<div class="card">
+  <h3>Tagihan (QRIS)</h3>
+  {% if pesanan.dibayar %}
+    <p>Sudah dibayar.</p>
+  {% else %}
+    <p>Scan QRIS ini untuk membayar Rp {{ total }}.</p>
+    <div>{{ qr_svg }}</div>
+    {% if adalah_mahasiswa %}
+    <form method="post" action="{% url 'bayar_simulasi' pesanan.pk %}">
+      {% csrf_token %}
+      <button type="submit">Tandai sudah bayar</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</div>
+
+{% if adalah_mahasiswa %}
+<div class="card">
+  {% if pesanan.bisa_dibatalkan %}
+    <form method="post" action="{% url 'batalkan_pesanan' pesanan.pk %}">
+      {% csrf_token %}<button type="submit">Batalkan pesanan</button>
+    </form>
+  {% endif %}
+  {% if pesanan.dibayar and pesanan.refund_status == 'tidak_ada' and pesanan.status == 'dibatalkan' %}
+    <form method="post" action="{% url 'minta_refund' pesanan.pk %}">
+      {% csrf_token %}<button type="submit">Minta refund</button>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Chat pesanan</h3>
+  {% for pesan in chat %}
+    <p><strong>{{ pesan.pengirim.email }}:</strong> {{ pesan.isi }}</p>
+  {% empty %}
+    <p>Belum ada pesan.</p>
+  {% endfor %}
+  <form method="post" action="{% url 'kirim_chat' pesanan.pk %}">
+    {% csrf_token %}
+    <input type="text" name="isi" maxlength="200" placeholder="Tulis pesan">
+    <button type="submit">Kirim</button>
+  </form>
+  <p>
+    {% for teks in chat_cepat %}
+      <form method="post" action="{% url 'kirim_chat' pesanan.pk %}" style="display:inline">
+        {% csrf_token %}<input type="hidden" name="isi" value="{{ teks }}"><button type="submit">{{ teks }}</button>
+      </form>
+    {% endfor %}
+  </p>
+</div>
+<p><a href="{% url 'menu' %}">Kembali ke menu</a></p>
+{% endblock %}

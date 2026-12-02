@@ -1,0 +1,28 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Receipt #{{ pesanan.pk }}{% endblock %}
+{% block content %}
+<div class="card" id="receipt">
+  <h2>Receipt</h2>
+  <p>
+    <strong>{{ pesanan.kantin.nama }}</strong><br>
+    No. pesanan: #{{ pesanan.pk }}<br>
+    Waktu: {{ pesanan.dibuat_pada|date:"d M Y H:i" }}<br>
+    Pemesan: {{ pesanan.user.email }}
+  </p>
+  <table>
+    <tr><th>Menu</th><th>Jml</th><th>Harga</th><th>Subtotal</th></tr>
+    {% for item in pesanan.items.all %}
+      <tr>
+        <td>{{ item.menu.nama }}</td>
+        <td>{{ item.jumlah }}</td>
+        <td>Rp {{ item.harga_satuan }}</td>
+        <td>Rp {{ item.subtotal }}</td>
+      </tr>
+    {% endfor %}
+    <tr><th colspan="3">Total</th><th>Rp {{ total }}</th></tr>
+  </table>
+  <p>Status pembayaran: {% if pesanan.dibayar %}<strong>Lunas</strong>{% else %}Belum dibayar{% endif %}</p>
+  <p><button onclick="window.print()">Cetak receipt</button></p>
+</div>
+<p><a href="{% url 'pesanan_detail' pesanan.pk %}">Kembali ke pesanan</a></p>
+{% endblock %}

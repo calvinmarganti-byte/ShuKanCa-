@@ -1,0 +1,20 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="banner-cuaca">
+  <strong>Cuaca ITB Jatinangor</strong>
+  <p>{{ cuaca.kondisi }}, {{ cuaca.suhu_c }}°C · peluang hujan {{ cuaca.peluang_hujan }}%</p>
+  <small>{{ cuaca.saran }}</small>
+</div>
+
+<div class="kotak-utama">
+  <a class="kotak" href="{% if user.peran == 'penjual' %}{% url 'pesanan_kantin' %}{% else %}{% url 'menu' %}{% endif %}">
+    <h2>ITB Kantin</h2>
+    <p>{% if user.peran == 'penjual' %}Kelola pesanan dan menu kantinmu{% else %}Pesan makanan dan ambil sendiri di kantin{% endif %}</p>
+  </a>
+  <a class="kotak" href="{% url 'shuttle' %}">
+    <h2>ITB Shuttle</h2>
+    <p>Lihat posisi shuttle dan estimasi tiba di halte terdekat</p>
+  </a>
+</div>
+{% endblock %}

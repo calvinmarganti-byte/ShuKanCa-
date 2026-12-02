@@ -1,0 +1,14 @@
+{% extends 'utilitas/base.html' %}
+{% block title %}Profil{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Profil</h2>
+  <p><strong>Email:</strong> {{ user.email }}</p>
+  <p><strong>Peran:</strong> {{ user.get_peran_display }}</p>
+  <p><a href="{% url 'dashboard' %}">Kembali ke dashboard</a></p>
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit">Logout</button>
+  </form>
+</div>
+{% endblock %}

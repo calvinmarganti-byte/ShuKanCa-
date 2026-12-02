@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Kantin ITB Jatinangor{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f5f5; color: #222; }
+    header { background: #1e3a5f; color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header a { color: #fff; }
+    main { max-width: 800px; margin: 16px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { padding: 6px; border-bottom: 1px solid #eee; text-align: left; }
+    input[type=number] { width: 60px; }
+    button { background: #1e3a5f; color: #fff; border: 0; padding: 8px 14px; border-radius: 4px; cursor: pointer; }
+    .msg { padding: 8px 12px; border-radius: 4px; margin-bottom: 8px; }
+    .banner-cuaca { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .banner-cuaca p { margin: 6px 0; }
+    .kotak-utama { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .kotak { background: #fff; border-radius: 8px; padding: 32px 16px; text-align: center; color: #222; text-decoration: none; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .kotak:hover { box-shadow: 0 3px 8px rgba(0,0,0,.2); }
+    .kotak h2 { margin: 0 0 8px; color: #1e3a5f; }
+    .profil-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; color: #fff; text-decoration: none; font-size: 12px; }
+    @media (max-width: 480px) { .kotak-utama { grid-template-columns: 1fr; } }
+    .success { background: #d4f5dd; }
+    .error { background: #fbd9d9; }
+    @media (max-width: 480px) { table, thead, tbody, tr, td { display: block; } th { display: none; } }
+  </style>
+</head>
+<body>
+<header>
+  <strong>Kantin ITB Jatinangor</strong>
+  <nav>
+    {% if user.is_authenticated %}
+      <a href="{% url 'dashboard' %}">Dashboard</a> ·
+      <a href="{% url 'menu' %}">Menu</a> · <a href="{% url 'shuttle' %}">Shuttle</a>
+      {% if user.peran == 'penjual' %} · <a href="{% url 'pesanan_kantin' %}">Pesanan Masuk</a>{% endif %}
+      <a class="profil-btn" href="{% url 'profil' %}" title="{{ user.email }}">Profil</a>
+    {% else %}
+      <a href="{% url 'login' %}">Login</a> · <a href="{% url 'register' %}">Daftar</a>
+    {% endif %}
+  </nav>
+</header>
+<main>
+  {% if messages %}{% for message in messages %}
+    <div class="msg {{ message.tags }}">{{ message }}</div>
+  {% endfor %}{% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>
