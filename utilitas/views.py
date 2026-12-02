@@ -47,7 +47,7 @@ def _boleh_lihat_pesanan(user, pesanan):
 @login_required
 def dashboard(request):
     """Halaman utama sesuai sketsa: cuaca di atas, lalu kotak Kantin dan Shuttle."""
-    return render(request, 'utilitas/dashboard.html', {'cuaca': logic.cuaca_tiruan()})
+    return render(request, 'utilitas/dashboard.html', {'cuaca': logic.ambil_cuaca()})
 
 
 @login_required
@@ -81,7 +81,7 @@ def menu_list(request):
         'draft_list': draft_list,
         'pesanan_aktif': pesanan_aktif,
         'pesanan_selesai': pesanan_selesai,
-        'cuaca': logic.cuaca_tiruan(),
+        'cuaca': logic.ambil_cuaca(),
     })
 
 
@@ -378,7 +378,7 @@ def atur_cadangan(request, kantin_id):
 
 @login_required
 def shuttle_page(request):
-    return render(request, 'utilitas/shuttle.html', {'cuaca': logic.cuaca_tiruan()})
+    return render(request, 'utilitas/shuttle.html', {'cuaca': logic.ambil_cuaca()})
 
 
 @login_required

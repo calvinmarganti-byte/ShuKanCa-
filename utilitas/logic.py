@@ -8,8 +8,12 @@ Berisi perhitungan yang sengaja dipisah dari views supaya mudah dibaca dan dijel
 - tingkat keramaian shuttle
 - cuaca (data tiruan, tanpa API)
 """
+import json
 import math
 import time
+import urllib.request
+
+from django.core.cache import cache
 
 from .models import ItemPesanan, Pesanan
 
@@ -144,8 +148,72 @@ def keramaian(shuttle):
     return {'jumlah': shuttle.penumpang, 'status': status}
 
 
+LOKASI_ITB_JATINANGOR = (-6.9275, 107.7695)  # perkiraan pusat kampus
+CUACA_CACHE_DETIK = 900  # data cuaca diambil ulang tiap 15 menit
+
+KONDISI_CUACA = {
+    0: 'Cerah',
+    1: 'Cerah berawan',
+    2: 'Berawan',
+    3: 'Berawan tebal',
+    45: 'Berkabut',
+    48: 'Berkabut',
+    51: 'Gerimis',
+    53: 'Gerimis',
+    55: 'Gerimis',
+    61: 'Hujan ringan',
+    63: 'Hujan',
+    65: 'Hujan lebat',
+    80: 'Hujan lokal',
+    81: 'Hujan lokal',
+    82: 'Hujan lebat',
+    95: 'Badai petir',
+    96: 'Badai petir',
+    99: 'Badai petir',
+}
+
+
+def ambil_cuaca():
+    """
+    Cuaca dari Open-Meteo (gratis, tanpa API key). Hasilnya disimpan di cache 15 menit.
+    Kalau gagal diambil (misal tidak ada internet), dipakai data tiruan.
+    """
+    data = cache.get('cuaca_itb')
+    if data:
+        return data
+    try:
+        lat, lng = LOKASI_ITB_JATINANGOR
+        url = (
+            'https://api.open-meteo.com/v1/forecast'
+            f'?latitude={lat}&longitude={lng}'
+            '&current=temperature_2m,weather_code'
+            '&hourly=precipitation_probability'
+            '&forecast_days=1&timezone=Asia%2FJakarta'
+        )
+        with urllib.request.urlopen(url, timeout=5) as respon:
+            d = json.load(respon)
+        waktu_sekarang = d['current']['time']
+        jam = d['hourly']['time']
+        idx = jam.index(waktu_sekarang) if waktu_sekarang in jam else 0
+        peluang = d['hourly']['precipitation_probability'][idx]
+        kode = d['current']['weather_code']
+        data = {
+            'kondisi': KONDISI_CUACA.get(kode, 'Tidak diketahui'),
+            'suhu_c': round(d['current']['temperature_2m']),
+            'peluang_hujan': peluang,
+            'saran': (
+                'Bawa payung, peluang hujan tinggi.' if peluang >= 50
+                else 'Aman tanpa payung. Bawa payung jika peluang hujan di atas 50%.'
+            ),
+        }
+        cache.set('cuaca_itb', data, CUACA_CACHE_DETIK)
+        return data
+    except Exception:
+        return cuaca_tiruan()
+
+
 def cuaca_tiruan():
-    """Data cuaca tiruan untuk prototipe. Ganti dengan API cuaca kalau sudah ada."""
+    """Data cuaca tiruan, dipakai hanya kalau API cuaca tidak bisa diakses."""
     return {
         'kondisi': 'Cerah berawan',
         'suhu_c': 29,
